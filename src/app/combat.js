@@ -256,7 +256,7 @@ export function stepCombat(combat, params) {
       const isBot = bestTarget.startsWith("bot");
       if (online) {
         combat.waitingServer = true;
-        combat.resultUntil = t + 1.4;
+        combat.resultUntil = t + 3.0;
         events.requestServerCut = true;
       } else if (isBot) {
         combat.state = CUT_STATES.CUT_SUCCESS;

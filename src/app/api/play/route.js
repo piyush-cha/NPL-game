@@ -1060,6 +1060,28 @@ function evaluateCut({
 
   let session = cutSessions.get(sessionKey);
   if (
+    (!session || now - session.lastUpdateAt > CUT_SESSION_TTL_MS) &&
+    cutIntent.action === "hold" &&
+    cutIntent.progress >= 0.9
+  ) {
+    // Stateless serverless fallback: if the client already completed the full
+    // hold duration and the server just verified live 3D thread contact,
+    // approve the cut without restarting the timer on a cold instance.
+    cutSessions.delete(sessionKey);
+    return {
+      hit: true,
+      targetId: resolved.id,
+      victimRecord: resolved.kind === "player" ? resolved.record : null,
+      cutState: buildCutState({
+        status: "approved",
+        target: resolved.id,
+        progress: 1,
+        serverElapsedMs: MIN_CUT_DURATION_MS,
+        contactPoint: contactCheck.point,
+      }),
+    };
+  }
+  if (
     !session ||
     session.target !== resolved.id ||
     now - session.lastUpdateAt > CUT_SESSION_TTL_MS ||

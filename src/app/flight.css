@@ -574,7 +574,7 @@
     font-size: 17px;
   }
   .world .cutStatus {
-    bottom: 12%;
+    bottom: 10px;
     min-width: 140px;
     padding: 5px 10px;
   }
@@ -588,7 +588,7 @@
     padding: 5px 12px;
   }
   .world .credit {
-    font-size: 9px;
+    display: none;
   }
   .world article {
     max-height: 94dvh;

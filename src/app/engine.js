@@ -153,6 +153,7 @@ export async function mount(host, options, input, update) {
     clockSync.perfAt > 0
       ? clockSync.serverNow + (performance.now() - clockSync.perfAt)
       : Date.now() + offset;
+  let pendingCutSync = false;
   let lastCutPayload = {
     action: "none",
     target: "",
@@ -366,6 +367,10 @@ export async function mount(host, options, input, update) {
       }
     } finally {
       busy = false;
+      if (pendingCutSync && !disposed && !input.done && !finished) {
+        pendingCutSync = false;
+        sync(lastCutPayload);
+      }
     }
   }
 
@@ -730,8 +735,13 @@ export async function mount(host, options, input, update) {
 
     if (combatEv.localCutApproved) {
       applyLocalCut(combat.targetId);
-    } else if (combatEv.requestServerCut && !busy) {
-      sync(combatEv.cutPayload);
+    } else if (combatEv.requestServerCut) {
+      if (busy) {
+        pendingCutSync = true;
+      } else {
+        pendingCutSync = false;
+        sync(combatEv.cutPayload);
+      }
     }
 
     // Send faster sync ticks while actively cutting so server tracks hold elapsed accurately
