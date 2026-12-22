@@ -398,7 +398,19 @@ export default function Home() {
   useEffect(() => {
     if (!pendingRoom) return;
     let cancelled = false;
-    api({ action: "room-preview", code: pendingRoom })
+    const q = new URLSearchParams(window.location.search);
+    const qLoc = q.get("loc") || undefined;
+    const qModeRaw = q.get("mode");
+    const qMode =
+      qModeRaw !== null && Number.isInteger(Number(qModeRaw))
+        ? Number(qModeRaw)
+        : undefined;
+    api({
+      action: "room-preview",
+      code: pendingRoom,
+      ...(qLoc ? { location: qLoc } : {}),
+      ...(qMode !== undefined ? { mode: qMode } : {}),
+    })
       .then((res) => {
         if (cancelled) return;
         setPendingRoom("");
@@ -466,7 +478,7 @@ export default function Home() {
   const coins = wallet.storage ? wallet.coins : (me.coins ?? 0);
   const inviteUrl =
     room && typeof window !== "undefined"
-      ? `${window.location.origin}${room.invitePath || `/?room=${room.code}`}`
+      ? `${window.location.origin}${room.invitePath || `/?room=${room.code}&loc=${encodeURIComponent(room.locationId)}&mode=${room.mode}`}`
       : "";
 
   function dropRoom() {

@@ -279,7 +279,7 @@ function presentRoom(room, activePlayers, registryEntry) {
     createdAt: room.createdAt,
     updatedAt: room.updatedAt,
     expiresAt: room.expiresAt,
-    invitePath: `/?room=${room.code}`,
+    invitePath: `/?room=${room.code}&loc=${encodeURIComponent(room.locationId)}&mode=${room.mode}`,
   };
 }
 
@@ -771,17 +771,15 @@ function resolveSyncRoom({ code, location, mode, now, currentRoom, othersInRoom 
     const key = openRoomKey(location, mode);
     return { ok: true, room: key, roomRec: null };
   }
-  const found = lookupRoom(code, now);
+  const found = ensureRoomByCode(
+    code,
+    { location: location.id, mode },
+    [location],
+    null,
+    now,
+  );
   if (found.error) return { ok: false, ...found.error };
   const roomRec = found.room;
-  if (roomRec.locationId !== location.id || roomRec.mode !== mode) {
-    return {
-      ok: false,
-      status: 409,
-      code: "ROOM_MISMATCH",
-      error: "That room code belongs to a different location or mode.",
-    };
-  }
   const key = roomKeyFor(roomRec);
   if (currentRoom !== key && othersInRoom >= roomRec.maxPlayers) {
     return {
