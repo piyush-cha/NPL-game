@@ -1,30 +1,53 @@
-# Nagpur Patang League
+# NPL-game — Nagpur Patang League
 
-Browser kite battles in JavaScript/JSX, Next.js App Router, Three.js and PostgreSQL/Drizzle. The starter layout and Drizzle definitions use TypeScript. A WebGL 2 browser is required. Use landscape on narrow touchscreens.
+A 3D browser-based Indian kite-flying and kite-fighting game inspired by **Makar Sankranti** on the rooftops of **Nagpur, Maharashtra** (starting at **Manewada Chowk**), built with **Next.js**, **React**, **Three.js**, **Drizzle ORM**, and **Supabase PostgreSQL**.
 
-## Run and test
+---
 
-- Requires Node 22+ and a WebGL 2 browser. Install with `npm ci`, then `npm run dev` (http://localhost:3000). Play Now → Start flying for a quick launch, or GAME MODES → Multiplayer Rooftop / Kite Battle → optional Room code (blank for public) → Choose rooftop → Start flying.
-- PostgreSQL: set `DATABASE_URL` in `.env.local` (never commit credentials) and apply the schema with `npx drizzle-kit migrate` (migration files live in `drizzle/`). Without `DATABASE_URL`, or if the database is unreachable, `/api/play` and `/api/auth` fall back to process memory and `/api/health` reports `"storage": "memory"` or `"memory-fallback"`; data is lost on restart. The repo's `drizzle.config.json` targets a local development database only — use an env-based or temporary config for other databases. Production: `npm run build`, `npm run start`, a persistent PostgreSQL service and HTTPS behind a proxy that overwrites `X-Forwarded-For` / `X-Real-IP`. Do not cache `/api/play`, `/api/auth` or `/api/health`. See `RELEASE_CHECKLIST.md`.
-- Tests: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:logic` (14 deterministic unit tests, no server needed), `npm run test:e2e` (`node test.cjs`; needs a running server at `TEST_ORIGIN`, default http://localhost:3000, and a local Chrome/Chromium — set `CHROME_PATH` to override detection), and `npm test` (logic + E2E). `E2E_ONLY=API|desktop|mobile` narrows the E2E run; screenshots go to `QA_SHOTS_DIR` or a temp folder. E2E runs create throwaway accounts, guest pilots, rooms and cut records — never run them against live data. Chromium on Linux requires platform NSS libraries. Results and known gaps are in `TEST_REPORT.md`.
-- Controls: drag to look, WASD walk, Shift run, space jump, arrows steer, Q/R shorten/extend the line, C cycle cameras (3P / Free / Kite / Duel on the HUD, plus Cine = slow showcase orbit in flight), E near the stair door to transfer or tank to boost, hold X to saw through a crossed rival thread (releasing or losing contact resets progress; taps never cut), F wave, Esc pause. WALK and STEER sticks and a hold-to-cut CUT button are separate on touchscreens. Exploration and spectator cameras use Space/Q to ascend/descend.
-- Multiplayer → public or private code → choose rooftop → Start flying. Open an invite link (`?room=CODE`) in a different browser profile/device and join. Matchmaking is by locality, mode, code and tournament round. A single browser cookie (`npl`, HttpOnly) represents one guest pilot, so tabs share identity. Guest tokens are randomly issued and hashed in the database. Clearing the cookie loses guest progress. Accounts: open the profile panel (Player Profile) to create an account or sign in via `/api/auth`; passwords use scrypt and sessions are HttpOnly hashed tokens. Signing in copies display name and style into the current browser pilot — progress is not yet linked server-side to the account, and there is no email verification or password reset. Progression and cosmetics persist on the server. No paid currency.
-- `src/app/engine.js` drives kite and character simulation; `district.js` renders the scene; `models.js` builds kites, characters and ribbon-mesh threads; `camera.js` is the 5-mode camera rig; `combat.js` is the client cutting state machine; `rules.js` shares thread-crossing math and battle conditions between the game and `api/play/route.js`. `session.jsx` handles controls and HUD. Room state updates via HTTP every ~240 ms (140 ms while cutting) with local interpolation. Cuts are server-authoritative: a single tap or legacy `target` claim is rejected; the server requires sustained thread contact (900 ms minimum hold, session TTL, cooldown, victim immunity, anti-teleport) and commits scores transactionally. Flight inputs are not fully authoritative. Idle players disappear after 5 seconds. Local pause doesn't stop an online round. Tournament standings are for active players in synchronized 3-minute rounds, not a persistent bracket. Bots are labelled and practice encounters are per-client; staying inside a practice bot's thread range lets it counter-cut after ~7.5 s. `matches`, `match_results` and `player_stats` tables exist but match-history write hooks are not implemented. Scale testing, abuse controls, chat moderation, identity recovery, privacy and terms review are needed before opening a public service. Last status message remains in the player's record until overwritten. Architecture and status: `ARCHITECTURE.md`, `PROJECT_STATUS.md`, `TEST_REPORT.md`, `RELEASE_CHECKLIST.md`.
+## Screenshots
 
-## Geography
+### Main Menu
+![Nagpur Patang League Main Menu](docs/screenshots/menu.png)
 
-`public/manewada.json` is an adapted database © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Geo source: OSM API bounding box 79.1005,21.103,79.106,21.108. X = (longitude − 79.1033374) × 103870 and Z = (21.1055781 − latitude) × 110720, rounded to decimetres. The file contains 442 projected footprint records sorted by proximity and 83 road/path polylines with estimated widths. Near buildings are extruded, distant footprints approximated with boxes, far scenery generated. Height, flat ground, terraces, façades, shops, traffic, decorations, sky, characters and menu artwork are illustrative, not surveyed or exact. The other locality pins and landmarks are approximate; they start separate rooms with generated buildings, not mapped reconstructions. The interactive selector uses standard OSM raster tiles; comply with the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) and use an appropriate hosted provider for production traffic.
+### Character & Kite Studio
+![Character and Kite Studio](docs/screenshots/studio.png)
 
-### Optional Google 3D preview
+### Live 3D Rooftop Kite Battle
+![3D Kite Battle on Manewada Chowk Rooftops](docs/screenshots/gameplay.png)
 
-The playable world is the geospatial Three.js fallback, not a Google image. An optional, separate CesiumJS tile viewer in Select Location is for visual reference only; coverage at Manewada is unverified and may lack building detail. It does not provide collision data or replace the playable mesh.
+---
 
-1. Create a Google Cloud project, enable billing and **Map Tiles API**. Check regional availability, [pricing and usage](https://developers.google.com/maps/documentation/tile/usage-and-billing), quotas and budget alerts before enabling requests.
-2. Create a dedicated **browser** key. Restrict application access to your exact HTTPS site referrers, and API access to Map Tiles API only. Set `NEXT_PUBLIC_GOOGLE_TILES_KEY` at build time, then rebuild. It is intentionally visible to browsers; never use a private server key here. Omit the variable to disable all Google tile requests. The viewer loads CesiumJS from Cesium's CDN only on demand.
-3. Keep on-screen credits enabled, including Google Maps and visible tile copyright attributions. Don't cache, extract or re-use Google mesh data for game physics. Confirm [Google policies](https://developers.google.com/maps/documentation/tile/policies) and applicable agreement, publish required privacy/terms and check attribution visibility on your target devices before deployment.
+## Features
 
-## Audio
+- **3D Nagpur Rooftop World**: Built around Manewada Chowk (`21.1055781, 79.1033374`) OpenStreetMap footprints with residential rooftops, water tanks, solar panels, marigold garlands, street traffic, and distant Nagpur landmarks & Metro viaduct.
+- **Physics & Thread-Crossing Combat**: Fixed-timestep kite aerodynamics (wind gusts, lift, drag, tension, sag, banking) and a server-authoritative cutting state machine (`IDLE → SEARCHING → THREAD_CONTACT → CUTTING → CUT_SUCCESS / CUT_FAILED`) requiring real 3D thread crossing and sustained hold (`X` / `CUT`).
+- **12+ Character & 24+ Kite Studio**: Interactive 360° 3D preview with Indian character models, outfits, hairstyles, headwear, kite silhouettes, frames, spools, and Hindi/Marathi/English Devanagari kite text with moderation filtering.
+- **Multiplayer & Authoritative Match Clock**: Public and private room codes, server-synchronized match countdowns, real-time rival kites and threads, and persistent leaderboards.
+- **5 Camera Modes**: Third-person (`3P`), Free-look (`Free`), Kite-follow (`Kite`), Combat duel framing (`Duel`), and Cinematic (`Cine`).
+- **Mobile & Desktop Controls**:
+  - **Desktop**: `WASD` move, `Shift` run, `Space` jump, `Drag` look, `Arrows` steer kite, `Q`/`R` or `Wheel` reel/release, `Hold X` cut, `C` camera, `E` interact, `F` wave, `Esc` pause.
+  - **Touch / Mobile**: Virtual `WALK` & `STEER` sticks, multi-touch camera drag, `Reel`/`Let out`, `CUT` hold button, and landscape mode guidance.
 
-Default clips currently ship in `public/audio/` (`makar-sankranti.mp3` plus 12 clips under `public/audio/memes/`), matching `DEFAULT_MEME_PATHS` / `AUDIO_SLOTS` in `src/app/sound.jsx`. Settings → Import licensed audio/meme clips stores chosen files in the browser's IndexedDB, and files can also be dropped into `public/audio/memes/`. Myinstants reference slugs are listed in `src/app/sound.jsx`.
+---
 
-**Licensing is not verified.** The music slot refers to [Makar Sankranti Music No Copyright | Makar Sankranti Music 2022 | Sankrant Special Music 2022](https://www.youtube.com/watch?v=8GEnfCJaCqw); looping rights must be confirmed or the file replaced. The 12 meme clips were not sourced with documented rights, and several (`punjabi-gaali*.mp3`) contain explicit language. Before any public release either replace them with original/licensed audio, or remove them and turn off the `memes` default (`memes: true` in `src/app/page.jsx` and `src/app/sound.jsx`). A duplicate copy of the BGM source MP3 also sits in the repository root and should not be deployed. Memes only trigger during flight; the menu plays BGM only. Without files the app falls back to synthesised cues and browser speech where supported. Effects, music and meme levels are independent, and the browser requires a user gesture to start audio. See `RELEASE_CHECKLIST.md`.
+## Quick Start
+
+1. **Install dependencies**
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment**
+   Copy `.env.example` to `.env.local` and add your Supabase PostgreSQL `DATABASE_URL` (use `\$` to escape any `$` in your password for Next.js).
+
+3. **Run development server**
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000).
+
+4. **Production build**
+   ```bash
+   npm run build
+   npm run start
+   ```

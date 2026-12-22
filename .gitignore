@@ -33,8 +33,23 @@ coverage/
 playwright-report/
 test-results/
 
-# Local agent skill cache
+# Local agent skill cache & internal docs (keep repo focused on code)
 .agents/
+.vscode/
+AGENTS.md
+ARCHITECTURE.md
+BUGS.md
+COMPETITORS.md
+DATABASE.md
+DECISIONS.md
+LEGAL_REVIEW.md
+PROJECT_STATUS.md
+RELEASE_CHECKLIST.md
+SCALING_PLAN.md
+SECURITY.md
+TASK_BOARD.md
+TEST_REPORT.md
+skills-lock.json
 
 # Duplicate root audio asset (already served from public/audio/makar-sankranti.mp3)
 Makar sankranti music*.mp3
