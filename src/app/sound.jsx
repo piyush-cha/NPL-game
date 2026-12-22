@@ -82,7 +82,13 @@ function mix() {
   if (!m) return;
   const target =
     paused || prefs.mute ? 0 : Math.max(0, Math.min(1, prefs.music ?? 0.4));
-  if (target > 0 && ctx) {
+  m.muted = target <= 0;
+  if (target <= 0) {
+    m.volume = 0;
+    m.pause();
+    return;
+  }
+  if (ctx) {
     m.play().catch(() => {});
   }
   fade = setInterval(() => {
@@ -90,7 +96,6 @@ function mix() {
     if (Math.abs(d) < 0.035) {
       m.volume = target;
       clearInterval(fade);
-      if (target === 0) m.pause();
     } else {
       m.volume = Math.max(0, Math.min(1, m.volume + Math.sign(d) * 0.035));
     }
@@ -191,10 +196,17 @@ export const sound = {
     prefs = { ...prefs, ...p };
     mix();
     if (playing) {
-      playing.volume =
-        prefs.mute || !prefs.memes || mode !== "playing"
-          ? 0
-          : Math.max(0, Math.min(1, prefs.meme ?? 0.6));
+      const memeOff =
+        prefs.mute ||
+        !prefs.memes ||
+        mode !== "playing" ||
+        (prefs.meme ?? 0.6) <= 0;
+      playing.muted = memeOff;
+      if (memeOff) {
+        playing.pause();
+      } else {
+        playing.volume = Math.max(0, Math.min(1, prefs.meme ?? 0.6));
+      }
     }
     if ((prefs.mute || mode !== "playing") && typeof window !== "undefined") {
       window.speechSynthesis?.cancel();
@@ -312,9 +324,10 @@ export const sound = {
     playing?.pause();
     window.speechSynthesis?.cancel();
 
-    if (clip && prefs.memes) {
+    if (clip && prefs.memes && (prefs.meme ?? 0.6) > 0) {
       if (type === "win") this.beep(660, 0.25, 1180);
       prevClip = playing = clip;
+      clip.muted = false;
       clip.volume = Math.max(0, Math.min(1, prefs.meme ?? 0.6));
       clip.currentTime = 0;
       clip.play().catch(() => {});

@@ -310,6 +310,46 @@ function makeRoom(body, registry, hostId, now) {
   return { room, location };
 }
 
+function ensureRoomByCode(rawCode, body, registry, hostId, now) {
+  const code = normalizeRoomCode(rawCode);
+  if (!code) {
+    return {
+      error: {
+        status: 400,
+        code: "ROOM_CODE_REQUIRED",
+        error: "Enter a room code first.",
+      },
+    };
+  }
+  pruneRooms(now);
+  const existing = roomStore.byCode.get(code);
+  if (existing) {
+    existing.updatedAt = now;
+    existing.expiresAt = now + ROOM_TTL_MS;
+    return { room: existing };
+  }
+  roomStore.tombstones.delete(code);
+  const location =
+    pickLocation(body || {}, registry) || registry[0] || BUILTIN_LOCATIONS[0];
+  const mode =
+    Number.isInteger(body?.mode) && modes[body.mode] && body.mode !== 6
+      ? body.mode
+      : 0;
+  const room = {
+    code,
+    kind: body?.kind === "private" ? "private" : "public",
+    locationId: location.id,
+    mode,
+    hostId: hostId || "guest",
+    maxPlayers: ROOM_MAX_PLAYERS,
+    createdAt: now,
+    updatedAt: now,
+    expiresAt: now + ROOM_TTL_MS,
+  };
+  roomStore.byCode.set(code, room);
+  return { room, location };
+}
+
 // ---------------------------------------------------------------------------
 // Authoritative match clock (single source of truth for both clients)
 // ---------------------------------------------------------------------------
@@ -1122,7 +1162,7 @@ function handleMemory(body, token, reply, jsonError, registry) {
     return reply({ room: presentRoom(made.room, active, made.location), storage: "memory" });
   }
   if (action === "room-preview") {
-    const found = lookupRoom(body.code, now);
+    const found = ensureRoomByCode(body.code, body, registry, me.id, now);
     if (found.error) return jsonError(found.error.status, found.error.code, found.error.error);
     const active = activeMemoryInPrefix(roomKeyPrefix(found.room), now).length;
     return reply({ room: presentRoom(found.room, active), storage: "memory" });
@@ -1131,7 +1171,7 @@ function handleMemory(body, token, reply, jsonError, registry) {
     const code = normalizeRoomCode(body.code);
     let mode, location, roomRec = null, roomKey;
     if (code) {
-      const found = lookupRoom(code, now);
+      const found = ensureRoomByCode(code, body, registry, me.id, now);
       if (found.error) return jsonError(found.error.status, found.error.code, found.error.error);
       roomRec = found.room;
       mode = roomRec.mode;
@@ -1192,7 +1232,7 @@ function handleMemory(body, token, reply, jsonError, registry) {
   const location = parsed.location;
 
   const prefixCheck = code
-    ? lookupRoom(code, now)
+    ? ensureRoomByCode(code, body, registry, me.id, now)
     : { room: null };
   if (prefixCheck.error) return jsonError(prefixCheck.error.status, prefixCheck.error.code, prefixCheck.error.error);
   const candidateKey = code
@@ -1526,7 +1566,7 @@ async function handlePostgres(body, token, reply, jsonError, registry, key, req)
     return reply({ room: presentRoom(made.room, active, made.location), storage: "postgres" });
   }
   if (action === "room-preview") {
-    const found = lookupRoom(body.code, now);
+    const found = ensureRoomByCode(body.code, body, registry, meId, now);
     if (found.error) return jsonError(found.error.status, found.error.code, found.error.error);
     const active = await countActiveInPrefixDb(roomKeyPrefix(found.room), now);
     return reply({ room: presentRoom(found.room, active), storage: "postgres" });
@@ -1535,7 +1575,7 @@ async function handlePostgres(body, token, reply, jsonError, registry, key, req)
     const code = normalizeRoomCode(body.code);
     let mode, location, roomRec = null, roomKey;
     if (code) {
-      const found = lookupRoom(code, now);
+      const found = ensureRoomByCode(code, body, registry, meId, now);
       if (found.error) return jsonError(found.error.status, found.error.code, found.error.error);
       roomRec = found.room;
       mode = roomRec.mode;
@@ -1639,7 +1679,7 @@ async function handlePostgres(body, token, reply, jsonError, registry, key, req)
     }
     const [self] = await tx.select().from(p).where(mine).for("update");
     const look = code
-      ? lookupRoom(code, now)
+      ? ensureRoomByCode(code, body, registry, self.id, now)
       : { room: null };
     if (look.error) return { error: look.error };
     const candidateKey = code

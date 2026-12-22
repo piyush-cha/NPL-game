@@ -4,7 +4,6 @@ import {
   Pause,
   MessageCircle,
   Scissors,
-  Wind,
   Hand,
   MapPin,
   Send,
@@ -613,70 +612,6 @@ export default function Session(options) {
           {!showCutBox && h.notice && (
             <div className="notice">{h.notice}</div>
           )}
-          <div className="hud stats slab">
-            <Wind /> {(h.wind ?? 0).toFixed(1)} km/h ↗{" "}
-            {!drone && (
-              <>
-                <small>
-                  Line {(h.len ?? 0).toFixed()} m • Kite{" "}
-                  {(h.distance ?? 0).toFixed()} m
-                </small>
-                <small>
-                  {Number.isFinite(h.closest)
-                    ? "Rival " + h.closest.toFixed(1) + " m"
-                    : "No rival nearby"}
-                </small>
-                <small>
-                  Tension {Math.round(h.tension ?? 0)}%{" "}
-                  {h.tension < 25
-                    ? "(Low)"
-                    : h.tension > 80
-                      ? "(High)"
-                      : "(Good)"}
-                </small>
-                <meter
-                  className={
-                    h.tension < 25 ? "low" : h.tension > 80 ? "high" : "good"
-                  }
-                  max={100}
-                  value={h.tension ?? 0}
-                />
-              </>
-            )}
-            <div className="camSwitch">
-              {(
-                h.cameraModes || [
-                  "third",
-                  "freecam",
-                  "kite",
-                  "combat",
-                  "cinematic",
-                ]
-              ).map((m) => {
-                const camLabels = {
-                  third: "3P",
-                  freecam: "Free",
-                  kite: "Kite",
-                  combat: "Duel",
-                  cinematic: "Cine",
-                };
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    className={h.cameraMode === m ? "on" : ""}
-                    title={h.cameraLabels?.[m] || m}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      getInput().requestedCameraMode = m;
-                    }}
-                  >
-                    {camLabels[m] || m}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
           <div className="hud controls">
             <div className="touch">
               <Stick

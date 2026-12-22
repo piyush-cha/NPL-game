@@ -251,6 +251,9 @@ export default function Home() {
       merged.style = hydrateStyle(data.style || prev.style);
       return merged;
     });
+    if (typeof data.coins === "number") {
+      setWallet((w) => ({ ...w, coins: data.coins }));
+    }
     if (drafts) {
       if (typeof data.name === "string") setNameDraft(data.name);
       if (typeof data.title === "string") setTitleDraft(data.title);
@@ -555,7 +558,12 @@ export default function Home() {
     setRoomBusy("join");
     setRoomError("");
     try {
-      const res = await api({ action: "room-preview", code });
+      const res = await api({
+        action: "room-preview",
+        code,
+        location: currentLoc.id,
+        mode: activeMode,
+      });
       if (!res?.room) throw new Error("Room not found.");
       if (res.room.status === "full") {
         setRoomError(
@@ -681,8 +689,11 @@ export default function Home() {
       .then((res) => {
         if (res?.id) applyProfile(res, { drafts: false });
       })
-      .catch(() => {});
-    refreshWallet();
+      .catch(() => {})
+      .finally(() => {
+        refreshMe();
+        refreshWallet();
+      });
     sound.pause(false);
   }
 
@@ -931,6 +942,38 @@ export default function Home() {
                         </div>
                         <div className="roomInvite" title="Invite link">
                           {inviteUrl}
+                        </div>
+                        <div className="joinRow" style={{ marginTop: 8 }}>
+                          <input
+                            placeholder="Your flyer name"
+                            aria-label="Your flyer name"
+                            value={nameDraft}
+                            maxLength={24}
+                            onChange={(e) => setNameDraft(e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="joinBtn"
+                            onClick={async () => {
+                              const v = validateDisplayName(nameDraft);
+                              if (v.ok && v.name !== me.name) {
+                                try {
+                                  const saved = await api({
+                                    action: "save",
+                                    name: v.name,
+                                    title: normalizeTitle(titleDraft),
+                                    style,
+                                  });
+                                  applyProfile(saved);
+                                } catch {
+                                  // proceed into match even if save fails
+                                }
+                              }
+                              startGame();
+                            }}
+                          >
+                            Join &amp; Fly
+                          </button>
                         </div>
                         <button
                           type="button"
