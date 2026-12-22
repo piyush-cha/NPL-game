@@ -56,7 +56,7 @@ const ROOM_TOMBSTONE_TTL_MS = 60 * 60 * 1000;
 const ROOM_MAX_PLAYERS = 8;
 const MATCH_RESET_GRACE_MS = 12000;
 const RESULT_FREEZE_GRACE_MS = 250;
-const BOT_MODES = [0, 3, 4];
+const BOT_MODES = [0, 3];
 const BOT_META = [
   { id: "bot0", name: "Raju • BOT", isBot: true },
   { id: "bot1", name: "Neha • BOT", isBot: true },
@@ -470,7 +470,9 @@ function buildMatchResult(clock, mode) {
     ...v,
     coins: Math.floor((v.score || 0) / 10),
   }));
-  if (BOT_MODES.includes(mode)) {
+  const humanCount = standings.filter((s) => !s.isBot).length;
+  const isMultiplayerRoom = /:.*:/.test(clock.roomKey || "") && !String(clock.roomKey || "").endsWith(":open");
+  if (BOT_MODES.includes(mode) && !isMultiplayerRoom && humanCount <= 1) {
     for (const b of BOT_META) {
       if (b.id === "bot0" || mode === 3) {
         if (!standings.some((s) => s.id === b.id)) {
@@ -855,11 +857,12 @@ function buildCutState({
   };
 }
 
-function resolveTargetState(targetId, mode, now, activePeers, selfId) {
+function resolveTargetState(targetId, mode, now, activePeers, selfId, allowBots = false) {
   if (!targetId) return null;
   if (
-    (targetId === "bot0" && [0, 3, 4].includes(mode)) ||
-    (targetId === "bot1" && mode === 3)
+    allowBots &&
+    ((targetId === "bot0" && [0, 3].includes(mode)) ||
+      (targetId === "bot1" && mode === 3))
   ) {
     return {
       kind: "bot",
@@ -891,6 +894,7 @@ function evaluateCut({
   now,
   activePeers,
   cutIntent,
+  allowBots = false,
 }) {
   const sessionKey = `${room}:${self.id}`;
   const combatAllowed = !fresh && !state.watch && !self.state?.watch && ![1, 6].includes(mode);
@@ -988,6 +992,7 @@ function evaluateCut({
     now,
     activePeers,
     self.id,
+    allowBots,
   );
   if (!resolved) {
     cutSessions.delete(sessionKey);
@@ -1270,6 +1275,10 @@ function handleMemory(body, token, reply, jsonError, registry) {
   const newMatch = matchClock.durationMs > 0 && me.matchId !== matchClock.matchId;
   const fresh = freshBase || newMatch;
 
+  const allowBots =
+    !code &&
+    BOT_MODES.includes(mode) &&
+    activePeers.filter((r) => r.id !== me.id && !r.state?.watch).length === 0;
   const cutIntent = normalizeCutIntent(body);
   const { hit, targetId, victimRecord, cutState } = evaluateCut({
     room,
@@ -1280,12 +1289,13 @@ function handleMemory(body, token, reply, jsonError, registry) {
     now,
     activePeers,
     cutIntent,
+    allowBots,
   });
 
   if (hit && victimRecord) victimRecord.cut = now;
 
   const canDuel =
-    [0, 3, 4].includes(mode) &&
+    allowBots &&
     !fresh &&
     !state.watch &&
     now - me.cut > 5000 &&
@@ -1722,6 +1732,10 @@ async function handlePostgres(body, token, reply, jsonError, registry, key, req)
     const newMatch = matchClock.durationMs > 0 && self.matchId !== matchClock.matchId;
     const fresh = freshBase || newMatch;
 
+    const allowBots =
+      !code &&
+      BOT_MODES.includes(mode) &&
+      peers.filter((r) => r.id !== self.id && !r.state?.watch).length === 0;
     const { hit, targetId, victimRecord, cutState } = evaluateCut({
       room,
       self,
@@ -1731,6 +1745,7 @@ async function handlePostgres(body, token, reply, jsonError, registry, key, req)
       now,
       activePeers: peers,
       cutIntent,
+      allowBots,
     });
 
     if (hit && victimRecord) {
@@ -1738,7 +1753,7 @@ async function handlePostgres(body, token, reply, jsonError, registry, key, req)
     }
 
     const canDuel =
-      [0, 3, 4].includes(mode) &&
+      allowBots &&
       !fresh &&
       !state.watch &&
       now - self.cut > 5000 &&

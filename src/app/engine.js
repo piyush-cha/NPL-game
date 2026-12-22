@@ -280,6 +280,9 @@ export async function mount(host, options, input, update) {
       const relaunching =
         res.you?.cut > 0 && res.now - res.you.cut < 4900;
       if (
+        !code &&
+        mode !== 4 &&
+        peers.length === 0 &&
         !res.hit &&
         !relaunching &&
         pressureAge > COMBAT_CONFIG.BOT_PRESSURE_WARN_MS
@@ -468,7 +471,8 @@ export async function mount(host, options, input, update) {
               score: q.score || 0,
             })),
         ];
-        if ([0, 3, 4].includes(mode)) {
+        const activeHumanPeers = peers.filter((q) => !q.state?.watch);
+        if (!code && mode !== 4 && activeHumanPeers.length === 0 && [0, 3].includes(mode)) {
           finalRanking.push({
             id: "bot0",
             name: "Raju • BOT",
@@ -476,7 +480,7 @@ export async function mount(host, options, input, update) {
             isBot: true,
           });
         }
-        if (mode === 3) {
+        if (!code && mode !== 4 && activeHumanPeers.length === 0 && mode === 3) {
           finalRanking.push({
             id: "bot1",
             name: "Neha • BOT",
@@ -624,10 +628,11 @@ export async function mount(host, options, input, update) {
     self.kite.rotation.set(phys.kitePitch, phys.kiteYaw, phys.kiteRoll);
     if (loss) fall(self, loss, phys.wind);
 
-    // Gather active rivals + bots
+    // Gather active rivals + bots (never add bots in multiplayer rooms or when human peers are present)
     const candidates = peers.filter((q) => !q.state?.watch);
-    if (!spectator && [0, 3, 4].includes(mode)) candidates.push(bot(0, nowMs));
-    if (!spectator && mode === 3) candidates.push(bot(1, nowMs));
+    const allowBots = !spectator && !code && mode !== 4 && candidates.length === 0;
+    if (allowBots && [0, 3].includes(mode)) candidates.push(bot(0, nowMs));
+    if (allowBots && mode === 3) candidates.push(bot(1, nowMs));
 
     for (const [id, v] of rivals) {
       if (!candidates.find((o) => o.id === id)) {
