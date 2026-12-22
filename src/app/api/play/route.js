@@ -468,7 +468,7 @@ function buildMatchResult(clock, mode) {
   const players = matchState.participants.get(clock.matchId) || new Map();
   const standings = [...players.values()].map((v) => ({
     ...v,
-    coins: Math.floor((v.score || 0) / 10),
+    coins: v.score || 0,
   }));
   const humanCount = standings.filter((s) => !s.isBot).length;
   const isMultiplayerRoom = /:.*:/.test(clock.roomKey || "") && !String(clock.roomKey || "").endsWith(":open");
@@ -551,22 +551,7 @@ function getOrFreezeMemoryResult(clock, mode, now) {
       rec.stats.wins += 1;
     }
     rec.stats.highScore = Math.max(rec.stats.highScore, s.score);
-    if (s.coins > 0) {
-      rec.coins = (rec.coins || 0) + s.coins;
-      payouts.set(s.id, s.coins);
-      if (!Array.isArray(rec.coinLog)) rec.coinLog = [];
-      rec.coinLog.unshift({
-        id: randomUUID(),
-        matchId: result.matchId,
-        amount: s.coins,
-        balanceAfter: rec.coins,
-        reason: "match_reward",
-        createdAt: now,
-      });
-      if (rec.coinLog.length > 40) rec.coinLog.length = 40;
-    } else {
-      payouts.set(s.id, 0);
-    }
+    payouts.set(s.id, s.coins || 0);
   }
   matchState.rewards.set(result.matchId, payouts);
   pruneMatchState();
@@ -1337,6 +1322,17 @@ function handleMemory(body, token, reply, jsonError, registry) {
     me.lastHit = now;
     me.victim = targetId;
     me.points = (me.points || 0) + 100;
+    me.coins = (me.coins || 0) + 100;
+    if (!Array.isArray(me.coinLog)) me.coinLog = [];
+    me.coinLog.unshift({
+      id: randomUUID(),
+      matchId: matchClock.matchId || "",
+      amount: 100,
+      balanceAfter: me.coins,
+      reason: "kite_cut",
+      createdAt: now,
+    });
+    if (me.coinLog.length > 40) me.coinLog.length = 40;
   }
   if (roomRec) {
     roomRec.updatedAt = now;
@@ -1470,30 +1466,7 @@ async function persistMatchResult(tx, result, clock, location, code, now) {
       .returning({ id: mr.id });
     if (!mrRow) continue;
 
-    if (s.coins > 0) {
-      const [updated] = await tx
-        .update(p)
-        .set({ coins: sql`${p.coins} + ${s.coins}` })
-        .where(eq(p.id, s.id))
-        .returning({ coins: p.coins });
-      if (updated) {
-        await tx
-          .insert(ct)
-          .values({
-            id: randomUUID(),
-            pilotId: s.id,
-            matchId: result.matchId,
-            amount: s.coins,
-            balanceAfter: updated.coins,
-            reason: "match_reward",
-            createdAt: now,
-          })
-          .onConflictDoNothing();
-      }
-      rewards.set(s.id, s.coins);
-    } else {
-      rewards.set(s.id, 0);
-    }
+    rewards.set(s.id, s.coins || 0);
 
     const winInc = isWinner ? 1 : 0;
     await tx
@@ -1795,11 +1768,31 @@ async function handlePostgres(body, token, reply, jsonError, registry, key, req)
         score: fresh ? (hit ? 100 : 0) : (self.score || 0) + (hit ? 100 : 0),
         ...(counter && !hit ? { cut: now } : {}),
         ...(hit
-          ? { lastHit: now, victim: targetId, points: (self.points || 0) + 100 }
+          ? {
+              lastHit: now,
+              victim: targetId,
+              points: (self.points || 0) + 100,
+              coins: (self.coins || 0) + 100,
+            }
           : {}),
       })
       .where(mine)
       .returning(fieldCols);
+
+    if (hit) {
+      await tx
+        .insert(ct)
+        .values({
+          id: randomUUID(),
+          pilotId: you.id,
+          matchId: matchClock.matchId || "",
+          amount: 100,
+          balanceAfter: you.coins || (self.coins || 0) + 100,
+          reason: "kite_cut",
+          createdAt: now,
+        })
+        .onConflictDoNothing();
+    }
 
     if (matchClock.durationMs > 0) {
       matchTrack(matchClock, {
